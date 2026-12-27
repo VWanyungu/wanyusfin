@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+/* Figma tokens: color/bg + the recurring greens/greys from the onboarding frames */
+/* Not inline: utilities must read these variables so light mode can override them. */
+@theme {
+  --color-bg: #000000;
+  --color-fg: #ffffff;
+  --color-surface: #151b18;
+  --color-bar: #1a1f1deb;
+  --color-muted: #8e9892;
+  --color-faint: #6b7c73;
+  --color-sage: #9fb7ab;
+  --color-mist: #c9d6cf;
+  --color-mint: #34d399;
+  --color-pale: #a7f3d0;
+  --color-leaf: #9fd8bf;
+  --color-gold: #fde68a;
+  --color-danger: #f87171;
+  --color-brand: #10b981;
+  --color-ink: #03110c;
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta);
+  --animate-menu-in: menu-in 0.6s cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-menu-fade: menu-fade 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-burst: burst 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  --animate-rise: rise 0.9s cubic-bezier(0.32, 0.72, 0, 1) both;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(32px); }
+  }
+  @keyframes burst {
+    from { opacity: 0; transform: scale(0.3); }
+  }
+  @keyframes menu-in {
+    from { transform: translateX(-110%); }
+  }
+  @keyframes menu-fade {
+    from { opacity: 0; }
+  }
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  /* Figma text uses line-height: normal; Tailwind's default is 1.5 */
+  line-height: normal;
+}
+
+:root { color-scheme: dark; }
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f4f7f5;
+  --color-fg: #0b1a14;
+  --color-surface: #ffffff;
+  --color-bar: #fffffff2;
+  --color-muted: #55625b;
+  --color-faint: #66756d;
+  --color-sage: #43594d;
+  --color-mist: #2f443a;
+  --color-mint: #047857;
+  --color-pale: #046c4e;
+  --color-leaf: #0f6248;
+  --color-gold: #8a5a00;
+  --color-danger: #c01c1c;
+}
+
+/* Gradient cards and camera screens keep the dark palette in both themes. */
+.on-color {
+  --color-bg: #000000;
+  --color-fg: #ffffff;
+  --color-surface: #151b18;
+  --color-bar: #1a1f1deb;
+  --color-muted: #8e9892;
+  --color-faint: #6b7c73;
+  --color-sage: #9fb7ab;
+  --color-mist: #c9d6cf;
+  --color-mint: #34d399;
+  --color-pale: #a7f3d0;
+  --color-leaf: #9fd8bf;
+  --color-gold: #fde68a;
+  --color-danger: #f87171;
+  color: var(--color-fg);
+}
+
+/* Exported SVGs have fixed colours: flip the white / near-black ones, darken the pale ones. */
+[data-theme="light"] img.svg-ink:not(.on-color *) { filter: invert(0.92) hue-rotate(180deg); }
+[data-theme="light"] img[src^="/svg/toggle-off"]:not(.on-color *) { filter: invert(0.3); }
+[data-theme="light"] img.svg-pale:not(.on-color *) { filter: brightness(0.55); }
+[data-theme="light"] img[src^="/svg/glow-"] { opacity: 0.35; }
+
+/* Phone-style app: everything still scrolls, without visible scrollbars. */
+* {
+  scrollbar-width: none;
+}
+
+/* Home card row: the snapped card is full size, its neighbours shrink and dim. No effect where scroll timelines are unsupported. */
+@supports (animation-timeline: view()) {
+  .wallet-slide {
+    transform-origin: left center;
+    animation: wallet-slide linear both;
+    animation-timeline: view(inline);
+  }
+}
+
+@keyframes wallet-slide {
+  0%, 14% { transform: scale(0.88); opacity: 0.5; }
+  56% { transform: none; opacity: 1; }
+  100% { transform: scale(0.88); opacity: 0.4; }
+}
