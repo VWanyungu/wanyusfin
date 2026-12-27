@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { Glyph, ICONS, PALETTE, WalletCard } from "./cards";
 import { Labeled } from "./form";
 import { Toggle } from "./split";
@@ -63,9 +63,16 @@ const TitleRow = ({ title, on, onChange }: { title: string; on: boolean; onChang
   </div>
 );
 
+/** Next keeps a left page mounted, hidden. A new key on leaving means the next visit starts from the beginning. */
+export function CardEditor(props: ComponentProps<typeof Editor>) {
+  const [visit, setVisit] = useState(0);
+  useLayoutEffect(() => () => setVisit((v) => v + 1), []);
+  return <Editor key={`${props.id} ${visit}`} {...props} />;
+}
+
 /** Live card preview + name, purpose, icon + colour and lock sections, shared by New card and Edit card. */
 /** `id` set = PATCH that card, unset = create a new one. */
-export function CardEditor({ id, initial, balance, cta, children }: { id?: string; initial: CardDraft; balance: string; cta: string; children?: ReactNode }) {
+function Editor({ id, initial, balance, cta, children }: { id?: string; initial: CardDraft; balance: string; cta: string; children?: ReactNode }) {
   const router = useRouter();
   const [d, setD] = useState(initial);
   const [adding, setAdding] = useState(false);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { PALETTE } from "./cards";
 import { CtaButton, Spacer, Svg, Glyphs, BottomBar } from "./ui";
 import { toast } from "./toast";
@@ -24,6 +24,8 @@ export function StarterPicker({ existing }: { existing: { name: string; color: n
   const rows = [...STARTERS, ...own.map((e) => ({ name: e.name, sub: "", from: PALETTE[e.color][0], to: PALETTE[e.color][1], dim: false }))];
   const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // Next keeps a left page mounted, hidden: don't come back to a dead Continue button.
+  useLayoutEffect(() => () => setBusy(false), []);
 
   async function submit() {
     if (busy) return;
