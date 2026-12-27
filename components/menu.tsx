@@ -114,7 +114,7 @@ export function MenuButton({ back }: { back?: string }) {
       </div>
       {open && (
         <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-50">
-          <nav className={`absolute inset-0 flex animate-menu-in flex-col overflow-y-auto transition-colors duration-500 motion-reduce:animate-none bg-surface text-fg`}>
+          <nav className={`absolute inset-0 flex animate-menu-in flex-col overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-colors duration-500 motion-reduce:animate-none bg-surface text-fg`}>
             <div className="flex shrink-0 items-center gap-3 px-6 py-5">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[18px]/[23px] font-semibold tracking-[-0.01em]">{user ? (user.name ?? user.phone) : "Wanyus FinApp"}</p>

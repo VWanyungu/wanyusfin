@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { COUNTRIES, formatPhone, isWeakPin, normalizePhone } from "@/lib/phone";
 import { useLogout } from "./menu";
+import { signInWithPasskey, useStoredPasskey } from "./passkey";
 import { SRow } from "./settings";
 import { Bold, CtaButton, Keypad, Spacer, Svg, Title, Glyphs, BottomBar } from "./ui";
 import { toast } from "./toast";
@@ -271,6 +272,7 @@ export function LoginForm({ children }: { children?: ReactNode }) {
   const [number, setNumber] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
+  const passkey = useStoredPasskey();
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage only exists after hydration
   useEffect(() => setPhone(localStorage.getItem("wf_phone")), []);
@@ -286,6 +288,13 @@ export function LoginForm({ children }: { children?: ReactNode }) {
     }
     localStorage.setItem("wf_phone", phone);
     router.replace("/home");
+  }
+
+  async function biometric() {
+    if (busy) return;
+    setBusy(true);
+    if (await signInWithPasskey()) return router.replace("/home");
+    setBusy(false);
   }
 
   const press = (k: string) => {
@@ -360,7 +369,7 @@ export function LoginForm({ children }: { children?: ReactNode }) {
       </div>
       <PinDots n={pin.length} className="mt-7" />
       <div className="mt-9">
-        <Keypad lg onKey={press} />
+        <Keypad lg onKey={press} onBiometric={passkey?.phone === phone ? biometric : undefined} />
       </div>
       <p className="mt-5 text-center text-[14px]/[18px] font-semibold text-mint">Forgot PIN?</p>
       {children}

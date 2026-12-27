@@ -63,7 +63,7 @@ export default function SourcePicker() {
       source={{ icon: "p-food-20", name: "Rent", sub: "KES 15,000 available" }}
     >
       <div className="fixed inset-0 z-20 bg-[#00000099]" />
-      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-h-[85dvh] w-full max-w-[390px] overflow-y-auto flex-col rounded-t-[32px] bg-surface px-5 pt-[10px] pb-7">
+      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-h-[85dvh] w-full max-w-[390px] overflow-y-auto flex-col rounded-t-[32px] bg-surface px-5 pt-[10px] pb-[calc(1.75rem+env(safe-area-inset-bottom))]">
         <div className="flex justify-center">
           <span className="h-1 w-10 rounded-[2px] bg-fg/25" />
         </div>

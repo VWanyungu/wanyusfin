@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLogout } from "./menu";
+import { disable, EnrollPin, passkeyId, useBiometricsAvailable, useStoredPasskey } from "./passkey";
 import { SRow } from "./settings";
 import { Toggle } from "./split";
 import { toast } from "./toast";
@@ -28,6 +29,32 @@ function setPref(key: string, value: string) {
 }
 
 const select = "rounded-[12px] bg-fg/8 px-2 py-1 text-[13px]/[16px] font-medium text-sage outline-none focus-visible:ring-1 focus-visible:ring-mint";
+
+export function BiometricRow() {
+  const available = useBiometricsAvailable();
+  const on = !!useStoredPasskey();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <SRow
+        icon="s-face"
+        title="Face or fingerprint"
+        sub={available === false ? "Not available on this device" : "To open the app"}
+        chev={false}
+        control={
+          <button type="button" role="switch" aria-checked={on} aria-label="Face or fingerprint" disabled={!on && !available} onClick={() => (on ? disable() : setAsking(!asking))} className="disabled:opacity-40">
+            <Toggle on={on} />
+          </button>
+        }
+      />
+      {asking && !on && (
+        <div className="pb-3">
+          <EnrollPin onDone={() => setAsking(false)} onCancel={() => setAsking(false)} />
+        </div>
+      )}
+    </>
+  );
+}
 
 export function AutoLockRow() {
   const minutes = usePref("wf_autolock") ?? "0";
@@ -133,7 +160,7 @@ export function SignOutOthers() {
   const [busy, setBusy] = useState(false);
   async function run() {
     setBusy(true);
-    if (await call("DELETE", "/api/auth/logout")) toast("Signed out of all other devices");
+    if (await call("DELETE", "/api/auth/logout", { keep: passkeyId() })) toast("Signed out of all other devices");
     setBusy(false);
   }
   return (
@@ -159,7 +186,7 @@ export function ChangePinForm() {
     if (!ready || busy) return;
     if (v.pin !== v.again) return toast("The new PINs do not match", "error");
     setBusy(true);
-    if (await call("POST", "/api/auth/pin/change", { current: v.current, pin: v.pin })) {
+    if (await call("POST", "/api/auth/pin/change", { current: v.current, pin: v.pin, keep: passkeyId() })) {
       toast("PIN changed");
       setV({ current: "", pin: "", again: "" });
       router.push("/settings/security");

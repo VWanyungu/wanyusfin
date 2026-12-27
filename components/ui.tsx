@@ -37,7 +37,7 @@ export function Screen({
   children: ReactNode;
 }) {
   return (
-    <main className="relative mx-auto w-full max-w-[390px] overflow-clip bg-bg">
+    <main className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-clip bg-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] has-[[data-bar]]:pb-0">
       {glows.map((g) => (
         <div key={g.src} className="absolute" style={{ left: g.left, top: g.top, width: g.w, height: g.h }}>
           <div className="absolute" style={{ inset: g.inset }}>
@@ -53,14 +53,14 @@ export function Screen({
           background: `linear-gradient(to bottom, transparent, var(--color-bg) ${fade.stop}%)`,
         }}
       />
-      <div className={`relative flex min-h-dvh flex-col has-[>[data-bar]]:pb-0 ${flush ? "" : "px-6"} ${className}`}>{children}</div>
+      <div className={`relative flex flex-1 flex-col has-[>[data-bar]]:pb-0 ${flush ? "" : "px-6"} ${className}`}>{children}</div>
     </main>
   );
 }
 
 /** A screen's action buttons, pinned to the bottom edge. Must be a direct child of `Screen`. */
 export const BottomBar = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div data-bar className={`sticky bottom-0 z-10 -mx-6 mt-auto flex w-[calc(100%+3rem)] shrink-0 flex-col bg-gradient-to-t from-bg from-85% to-transparent px-6 pt-4 pb-4 ${className}`}>
+  <div data-bar className={`sticky bottom-0 z-10 -mx-6 mt-auto flex w-[calc(100%+3rem)] shrink-0 flex-col bg-gradient-to-t from-bg from-85% to-transparent px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${className}`}>
     {children}
   </div>
 );
@@ -162,8 +162,8 @@ export const TextLink = ({ href, children }: { href: string; children: ReactNode
 
 const ROWS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]];
 
-/** Numeric keypad. `lg` = 72px keys with a biometric key (PIN screen), default = 64px. */
-export function Keypad({ lg, onKey }: { lg?: boolean; onKey?: (k: string) => void }) {
+/** Numeric keypad. `lg` = 72px keys (PIN screen), default = 64px. `onBiometric` adds the fingerprint key. */
+export function Keypad({ lg, onKey, onBiometric }: { lg?: boolean; onKey?: (k: string) => void; onBiometric?: () => void }) {
   const key = lg ? "size-[72px] rounded-[36px] text-[28px]" : "size-16 rounded-[32px] text-[26px] [@media(max-height:760px)]:size-12 [@media(max-height:760px)]:text-[22px]";
   const digit = (d: string) => (
     <button key={d} type="button" onClick={onKey && (() => onKey(d))} className={`flex items-center justify-center bg-fg/8 font-light text-fg ${key}`}>
@@ -178,8 +178,8 @@ export function Keypad({ lg, onKey }: { lg?: boolean; onKey?: (k: string) => voi
         </div>
       ))}
       <div className="flex justify-between">
-        {lg ? (
-          <button type="button" aria-label="Biometrics" className={`flex items-center justify-center bg-[#10b98124] ${key}`}>
+        {onBiometric ? (
+          <button type="button" aria-label="Biometrics" onClick={onBiometric} className={`flex items-center justify-center bg-[#10b98124] ${key}`}>
             <Svg name="biometric" className="size-7" />
           </button>
         ) : (
