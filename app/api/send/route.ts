@@ -28,7 +28,8 @@ export async function POST(req: Request) {
   const paid = await sendMoney(uid, b.from, payee, amount);
   if (typeof paid === "string") return err(paid, 400);
 
-  if (!(await dispatch(paid.id, payee, amount, randomUUID()))) return err("M-Pesa did not accept the payment. Your money was returned.", 502);
+  const refused = await dispatch(paid.id, payee, amount, randomUUID());
+  if (refused) return err(`${refused} Your money was returned.`, 502);
   return Response.json({ id: paid.id });
 }
 

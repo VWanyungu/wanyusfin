@@ -72,7 +72,7 @@ function Form({ cards, id, name: savedName, editor }: Props) {
           <span className="text-[13px]/[16px] font-medium text-sage">Account name</span>
           <input
             value={name}
-            maxLength={12}
+            maxLength={20}
             placeholder="e.g. Salary"
             onChange={(e) => setName(e.target.value)}
             className="rounded-[18px] bg-fg/7 px-[18px] py-4 text-[16px]/[20px] font-medium text-fg caret-mint outline-none focus:ring-1 focus:ring-mint"

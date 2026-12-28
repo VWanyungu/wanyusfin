@@ -46,7 +46,7 @@ Nothing inside the app runs payments on a timer. A scheduler must call:
 curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://<domain>/api/payouts/check
 ```
 
-It pays what is due, then asks M-Pesa about stuck payouts, and answers `{"paid": n, "checked": n}`.
+It credits payments made straight to the paybill, pays what is due, then asks M-Pesa about stuck payouts, and answers `{"deposits": n, "paid": n, "checked": n}`. `"deposits": null` means the paybill could not be read: see the log.
 
 Every 5 minutes with crontab (define `CRON_SECRET` in the crontab, which does not read `.env`):
 
@@ -67,6 +67,10 @@ To try it locally, set `CRON_SECRET` in `.env` and call `http://localhost:3000/a
 ## 5. M-Pesa go-live
 
 - [ ] Complete Daraja's Go Live process and get B2C, B2Pochi, B2B and Transaction Status enabled on the payout shortcode.
+- [ ] The payout shortcode must belong to the same Daraja app as `MPESA_CONSUMER_KEY`, and its initiator needs the Org Business Pay Bill and Buy Goods API roles.
+- [ ] **Direct paybill deposits.** The paybill is shared with other applications, so do not register C2B callback URLs for it: that is one set per paybill and could cut theirs off. The app polls the Pull Transactions API instead and credits only account names starting with "Wanyus". Register once with `npm run mpesa:register-pull -- 2547XXXXXXXX` (the paybill's nominated number).
+- [ ] Polling reaches back 48 hours. If cron is down longer, add the missed payments by hand.
+- [ ] The account name does not say which user paid. With more than one user, deposits wait in `paybill_deposits` with no `user_id`; set it and the next poll credits them.
 - [ ] Callback URLs must be public HTTPS.
 - [ ] Keep the payout shortcode funded, and reconcile M-Pesa statements against the `transactions` table daily.
 - [ ] Decide how you handle a payment stuck in `pending`. A Till or Paybill request that timed out has no M-Pesa id, so it cannot be checked automatically.

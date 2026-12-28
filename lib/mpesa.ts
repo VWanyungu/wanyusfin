@@ -1,5 +1,6 @@
 // Safaricom Daraja: STK push (money in), its status query, and payouts (money out). Server only.
 import { payoutRequest, statusRequest } from "./payout-request";
+import { STK_ACCOUNT } from "./paybill";
 import type { Payee } from "./phone";
 
 function env(name: string) {
@@ -27,11 +28,13 @@ const post = (path: string, access_token: string, body: object) =>
     signal: AbortSignal.timeout(15_000),
   });
 
+/** "yyyy-MM-dd HH:mm:ss" in Nairobi (UTC+3, no daylight saving). */
+const nairobi = (hoursAgo = 0) => new Date(Date.now() + (3 - hoursAgo) * 3_600_000).toISOString().slice(0, 19).replace("T", " ");
+
 async function daraja(path: string, body: object) {
   const access_token = await accessToken();
 
-  // yyyyMMddHHmmss in Nairobi (UTC+3, no daylight saving).
-  const Timestamp = new Date(Date.now() + 3 * 3_600_000).toISOString().replace(/\D/g, "").slice(0, 14);
+  const Timestamp = nairobi().replace(/\D/g, ""); // yyyyMMddHHmmss
   const BusinessShortCode = env("MPESA_SHORTCODE");
   const Password = Buffer.from(BusinessShortCode + env("MPESA_PASSKEY") + Timestamp).toString("base64");
 
@@ -40,7 +43,7 @@ async function daraja(path: string, body: object) {
 }
 
 /** Prompt `phone` (2547XXXXXXXX) to pay `amount`. Returns the id used to check on it. */
-export async function stkPush(phone: string, amount: number, account: string) {
+export async function stkPush(phone: string, amount: number) {
   const r = await daraja("/mpesa/stkpush/v1/processrequest", {
     TransactionType: "CustomerPayBillOnline",
     Amount: amount,
@@ -48,7 +51,7 @@ export async function stkPush(phone: string, amount: number, account: string) {
     PartyB: env("MPESA_SHORTCODE"),
     PhoneNumber: phone,
     CallBackURL: env("MPESA_CALLBACK_URL"),
-    AccountReference: account.slice(0, 12),
+    AccountReference: STK_ACCOUNT,
     TransactionDesc: "Add money",
   });
   if (r.ResponseCode !== "0" || !r.CheckoutRequestID) throw new Error(r.errorMessage ?? r.ResponseDescription ?? "M-Pesa rejected the request");
@@ -63,6 +66,28 @@ export async function stkQuery(checkoutId: string) {
   return { status: r.ResultCode === "0" ? ("completed" as const) : ("failed" as const), message: r.ResultDesc ?? "" };
 }
 
+/** Every customer payment on the paybill, all applications' included, for as far back as Safaricom keeps them (48 hours). */
+export async function pullTransactions() {
+  const token = await accessToken();
+  const range = { ShortCode: env("MPESA_SHORTCODE"), StartDate: nairobi(47), EndDate: nairobi() };
+  const seen = new Map<unknown, Record<string, unknown>>();
+  for (let page = 0; page < 50; page++) {
+    const res = await post("/pulltransactions/v1/query", token, { ...range, OffSetValue: String(seen.size) });
+    const r = await res.json();
+    if (r.ResponseCode === "1001") return [...seen.values()]; // no (more) records
+    if (r.ResponseCode !== "1000") throw new Error(`Pull refused (${res.status}): ${r.ResponseMessage ?? r.errorMessage}`);
+    const before = seen.size;
+    // The rows come nested in extra arrays: [[{…}]].
+    for (const row of [r.Response].flat(3)) if (row?.transactionId) seen.set(row.transactionId, row);
+    if (seen.size === before) {
+      if (!before) console.error("Pull answered without rows we can read. Fields:", Object.keys(r));
+      return [...seen.values()];
+    }
+  }
+  console.error("Pull stopped after 50 pages; later payments were not read.");
+  return [...seen.values()];
+}
+
 type ResultUrl = (timeout?: boolean) => string;
 
 const payoutConfig = (resultUrl: ResultUrl) => ({
@@ -74,24 +99,30 @@ const payoutConfig = (resultUrl: ResultUrl) => ({
 });
 
 /** "rejected" = Daraja certainly did not take the request. "unknown" = it may have. */
-type Sent = { state: "accepted" | "rejected" | "unknown"; originatorId?: string };
+type Sent = { state: "accepted" | "unknown"; originatorId?: string } | { state: "rejected"; error: string; originatorId?: undefined };
 
 async function submit(build: () => { path: string; body: object }): Promise<Sent> {
   let token: string;
   let request: ReturnType<typeof build>;
   try {
     request = build();
+  } catch (e) {
+    console.error("Daraja request not sent:", e);
+    return { state: "rejected", error: "Payouts are not set up on this server." };
+  }
+  try {
     token = await accessToken();
   } catch (e) {
     console.error("Daraja request not sent:", e);
-    return { state: "rejected" };
+    return { state: "rejected", error: "Could not sign in to M-Pesa." };
   }
   try {
     const res = await post(request.path, token, request.body);
     const r = (await res.json()) as Record<string, string | undefined>;
     if (r.ResponseCode === "0") return { state: "accepted", originatorId: r.OriginatorConversationID };
     console.error("Daraja refused:", res.status, r);
-    return { state: r.ResponseCode || (res.status < 500 && r.errorCode) ? "rejected" : "unknown" };
+    if (r.ResponseCode || (res.status < 500 && r.errorCode)) return { state: "rejected", error: `M-Pesa refused: ${r.errorMessage ?? r.ResponseDescription ?? "no reason given"}.` };
+    return { state: "unknown" };
   } catch (e) {
     console.error("Daraja outcome unknown:", e);
     return { state: "unknown" };

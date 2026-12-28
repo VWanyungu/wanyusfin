@@ -47,7 +47,8 @@ async function pay(s: Schedule & { uid: string }) {
   let paid = await sendMoney(s.uid, s.cardId ?? "unallocated", payee, s.amount);
   if (typeof paid === "string" && s.fallback && isShortage(paid)) paid = await sendMoney(s.uid, "unallocated", payee, s.amount);
   if (typeof paid === "string") return `Skipped ${today()}: ${paid}`;
-  return (await dispatch(paid.id, payee, s.amount, randomUUID())) ? `Sent to M-Pesa ${today()}` : `Failed ${today()}: M-Pesa did not accept it. Money returned.`;
+  const refused = await dispatch(paid.id, payee, s.amount, randomUUID());
+  return refused ? `Failed ${today()}: ${refused} Money returned.` : `Sent to M-Pesa ${today()}`;
 }
 
 /**

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { BalanceCard } from "@/components/balance";
 import { CardCarousel } from "@/components/card-carousel";
 import { PayActions } from "@/components/pay-actions";
 import { RecentTransactions } from "@/components/recent-transactions";
 import { MenuButton, Screen, Svg } from "@/components/ui";
 import { currentUid } from "@/lib/cards";
+import { pullSoon } from "@/lib/deposit";
 import { homeData } from "@/lib/home";
 
 const GLOWS = [
@@ -22,6 +24,7 @@ const ACTIONS = [
 export default async function HomeDashboard() {
   const uid = await currentUid();
   if (!uid) redirect("/login");
+  after(pullSoon); // the live alert announces anything it finds
   const d = await homeData(uid);
 
   return (

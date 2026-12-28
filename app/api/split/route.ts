@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   const name = typeof b?.name === "string" ? b.name.trim() : "";
   const id = b?.id;
   const shares = b?.shares;
-  if (!name || name.length > 12) return err("Account name must be 1–12 characters", 400);
+  if (!name || name.length > 20) return err("Account name must be 1–20 characters", 400);
   if (id !== undefined && !Number.isSafeInteger(id)) return err("Invalid rule", 400);
   if (!shares || typeof shares !== "object" || Array.isArray(shares)) return err("Invalid split", 400);
   const values = Object.values(shares) as number[];

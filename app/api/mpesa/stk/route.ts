@@ -16,10 +16,10 @@ export async function POST(req: Request) {
   const account = typeof b?.account === "string" ? b.account.trim() : "";
   if (!/^254[17]\d{8}$/.test(phone)) return err("Enter a Safaricom number", 400);
   if (!Number.isInteger(amount) || amount < 1 || amount > 250_000) return err("Enter an amount from 1 to 250,000", 400);
-  if (!account || account.length > 12) return err("Enter the account name", 400);
+  if (!account || account.length > 20) return err("Enter the account name", 400);
 
   try {
-    const id = await stkPush(phone, amount, account);
+    const id = await stkPush(phone, amount);
     await q("INSERT INTO mpesa_requests (checkout_id, user_id, amount, account) VALUES ($1, $2, $3, $4)", [id, uid, amount, account]);
     return Response.json({ id });
   } catch (e) {

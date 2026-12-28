@@ -35,16 +35,16 @@ export async function settlePayout(id: number, ok: boolean, receipt: string | nu
   });
 }
 
-/** Hand an already debited payment to Daraja. False = rejected, and the money has been returned. */
+/** Hand an already debited payment to Daraja. Returns null, or why it was rejected (the money has then been returned). */
 export async function dispatch(id: number, payee: Payee, amount: number, ourId: string) {
   // Send and Pochi carry our own id, saved first so the payment can be queried even if Daraja never answers.
   const remember = (mpesaId: string) => q("UPDATE transactions SET mpesa_id = $2 WHERE id = $1", [id, mpesaId]);
   if (byPhone(payee.mode)) await remember(ourId);
   const result = await payout(payee, amount, ourId, (timeout) => resultUrl(id, timeout));
   if (result.originatorId) await remember(result.originatorId);
-  if (result.state !== "rejected") return true;
+  if (result.state !== "rejected") return null;
   await settlePayout(id, false);
-  return false;
+  return result.error;
 }
 
 /**

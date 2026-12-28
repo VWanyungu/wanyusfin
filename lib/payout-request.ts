@@ -25,7 +25,7 @@ export function payoutRequest(p: Payee, amount: number, c: Config) {
       SenderIdentifierType: "4",
       RecieverIdentifierType: "4", // Daraja's spelling
       PartyB: p.number,
-      AccountReference: p.account,
+      AccountReference: p.account || "Wanyus", // tills have none, and Daraja expects one
     },
   };
 }

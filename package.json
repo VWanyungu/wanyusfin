@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node --env-file=.env db/migrate.mjs",
-    "db:seed": "node --env-file=.env db/seed.mjs"
+    "db:seed": "node --env-file=.env db/seed.mjs",
+    "mpesa:register-pull": "node --env-file=.env scripts/register-pull.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
