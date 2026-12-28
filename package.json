@@ -9,6 +9,7 @@
     "lint": "eslint",
     "db:migrate": "node --env-file=.env db/migrate.mjs",
     "db:seed": "node --env-file=.env db/seed.mjs",
+    "cron:setup": "node --env-file=.env db/cron.mjs",
     "mpesa:register-pull": "node --env-file=.env scripts/register-pull.mjs"
   },
   "dependencies": {

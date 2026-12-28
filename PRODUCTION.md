@@ -48,14 +48,13 @@ curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://<domain>/api/payouts/c
 
 It credits payments made straight to the paybill, pays what is due, then asks M-Pesa about stuck payouts, and answers `{"deposits": n, "paid": n, "checked": n}`. `"deposits": null` means the paybill could not be read: see the log.
 
-Every 5 minutes with crontab (define `CRON_SECRET` in the crontab, which does not read `.env`):
+Supabase makes the call every 5 minutes, using pg_cron. To set it up, or after changing `CRON_SECRET` or the domain:
 
-```
-CRON_SECRET=replace-me
-*/5 * * * * curl -fsS -m 300 -H "Authorization: Bearer $CRON_SECRET" https://<domain>/api/payouts/check
+```bash
+npm run cron:setup
 ```
 
-On Vercel, add the path under `crons` in `vercel.json`; it sends the header from `CRON_SECRET` itself. Check your plan allows runs that often.
+`CRON_SECRET` must be the same in `.env` and on Vercel, or every call gets a 401. Recent answers: `SELECT created, status_code, content, error_msg FROM net._http_response ORDER BY id DESC LIMIT 5`. To stop it: `SELECT cron.unschedule('payouts-check')`.
 
 - Payments due today go out on the first run after midnight Nairobi time.
 - One run pays at most 100 schedules, one after another. More wait for the next run. Watch your host's request timeout.
