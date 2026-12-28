@@ -66,10 +66,10 @@ export async function stkQuery(checkoutId: string) {
   return { status: r.ResultCode === "0" ? ("completed" as const) : ("failed" as const), message: r.ResultDesc ?? "" };
 }
 
-/** Every customer payment on the paybill, all applications' included, for as far back as Safaricom keeps them (48 hours). */
-export async function pullTransactions() {
+/** Every customer payment on the paybill in the last `hours` (Safaricom keeps 48), all applications' included. */
+export async function pullTransactions(hours: number) {
   const token = await accessToken();
-  const range = { ShortCode: env("MPESA_SHORTCODE"), StartDate: nairobi(47), EndDate: nairobi() };
+  const range = { ShortCode: env("MPESA_SHORTCODE"), StartDate: nairobi(hours), EndDate: nairobi() };
   const seen = new Map<unknown, Record<string, unknown>>();
   for (let page = 0; page < 50; page++) {
     const res = await post("/pulltransactions/v1/query", token, { ...range, OffSetValue: String(seen.size) });

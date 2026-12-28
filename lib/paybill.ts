@@ -9,6 +9,9 @@ export function wanyusName(account: string) {
   return m && (m[1] || "Wanyus");
 }
 
+/** How many hours back to poll: 47 (Safaricom keeps 48), but never past `since`. 0 or less = nothing to poll yet. */
+export const pullHours = (since: Date, now = Date.now()) => Math.min(47, (now - since.getTime()) / 3_600_000);
+
 export type Deposit = { receipt: string; amount: number; account: string };
 
 /** Our direct payments among the rows of a Pull Transactions answer. */

@@ -69,6 +69,7 @@ To try it locally, set `CRON_SECRET` in `.env` and call `http://localhost:3000/a
 - [ ] Complete Daraja's Go Live process and get B2C, B2Pochi, B2B and Transaction Status enabled on the payout shortcode.
 - [ ] The payout shortcode must belong to the same Daraja app as `MPESA_CONSUMER_KEY`, and its initiator needs the Org Business Pay Bill and Buy Goods API roles.
 - [ ] **Direct paybill deposits.** The paybill is shared with other applications, so do not register C2B callback URLs for it: that is one set per paybill and could cut theirs off. The app polls the Pull Transactions API instead and credits only account names starting with "Wanyus". Register once with `npm run mpesa:register-pull -- 2547XXXXXXXX` (the paybill's nominated number).
+- [ ] Run `npm run db:migrate` before deploying. Polling credits only payments made from 5 minutes after its first run, so STK top-ups sent under the old account names are not credited twice. Add earlier direct payments by hand. The cutoff is `paybill_polling.since`.
 - [ ] Polling reaches back 48 hours. If cron is down longer, add the missed payments by hand.
 - [ ] The account name does not say which user paid. With more than one user, deposits wait in `paybill_deposits` with no `user_id`; set it and the next poll credits them.
 - [ ] Callback URLs must be public HTTPS.

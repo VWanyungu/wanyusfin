@@ -2,7 +2,7 @@ import { allocate, type Rule } from "./allocate";
 import { q, tx } from "./db";
 import type { PoolClient } from "pg";
 import { pullTransactions, stkQuery } from "./mpesa";
-import { ourDeposits, wanyusName } from "./paybill";
+import { ourDeposits, pullHours, wanyusName } from "./paybill";
 
 /** Add a deposit to the user's money, split across cards if a rule has that account name (with or without "Wanyus"). */
 async function credit(c: PoolClient, uid: string, amount: number, account: string, receipt: string | null = null) {
@@ -47,13 +47,17 @@ export async function settle(checkoutId: string) {
 
 /**
  * Credit payments people made straight to the paybill as "Wanyus…". The paybill is shared, so other account names are ignored.
+ * Payments from before the first poll are skipped: see db/migrations/0023_paybill_polling.sql.
  * Safe to run at any time, twice at once included. Returns how many were credited.
  */
 export async function pullDeposits() {
   // shortcut: the account name does not say whose money it is, so it is only credited while there is a single user.
   const users = await q<{ id: string }>("SELECT id FROM users LIMIT 2");
   const uid = users.length === 1 ? users[0].id : null;
-  for (const d of ourDeposits(await pullTransactions()))
+  // The no-op update makes RETURNING answer with the saved row too.
+  const [{ since }] = await q<{ since: Date }>("INSERT INTO paybill_polling DEFAULT VALUES ON CONFLICT (id) DO UPDATE SET id = true RETURNING since");
+  const hours = pullHours(since);
+  for (const d of hours > 0 ? ourDeposits(await pullTransactions(hours)) : [])
     await q("INSERT INTO paybill_deposits (receipt, user_id, amount, account) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [d.receipt, uid, d.amount, d.account]);
 
   let credited = 0;
