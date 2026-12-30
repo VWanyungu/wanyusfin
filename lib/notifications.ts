@@ -17,8 +17,8 @@ export async function listNotifications(uid: string): Promise<Notification[]> {
   const [schedules, cards, txs] = await Promise.all([
     listSchedules(uid),
     listCards(uid),
-    q<{ id: string; title: string; kind: "in" | "split" | "out"; amount: number }>(
-      `SELECT id, title, kind, amount FROM transactions WHERE user_id = $1 AND ((kind = 'in' AND $2) OR (kind = 'split' AND $3) OR status = 'failed')
+    q<{ id: string; title: string; kind: "in" | "split" | "out"; amount: number; problem: string | null }>(
+      `SELECT id, title, kind, amount, problem FROM transactions WHERE user_id = $1 AND ((kind = 'in' AND $2) OR (kind = 'split' AND $3) OR status = 'failed')
        AND created_at > now() - interval '7 days' ORDER BY created_at DESC, id DESC LIMIT 20`,
       [uid, !off.includes("money"), !off.includes("split")],
     ),
@@ -45,7 +45,7 @@ export async function listNotifications(uid: string): Promise<Notification[]> {
     const href = `/activity/detail?id=${t.id}`;
     if (t.kind === "in") return { id: `in-${t.id}`, icon: "money", title: "Money received", body: `KES ${kes(t.amount)} · ${t.title}`, href };
     if (t.kind === "split") return { id: `split-${t.id}`, icon: "split", title: "Split completed", body: `KES ${kes(t.amount)} · ${t.title}`, href };
-    return { id: `failed-${t.id}`, icon: "failed", title: "Payment failed", body: `KES ${kes(-t.amount)} to ${t.title}. Money returned.`, href };
+    return { id: `failed-${t.id}`, icon: "failed", title: "Payment failed", body: `KES ${kes(-t.amount)} to ${t.title}. ${t.problem ?? ""} Money returned.`, href };
   });
 
   return [...bills, ...moves];

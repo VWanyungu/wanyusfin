@@ -38,6 +38,6 @@ export async function GET(req: Request) {
   const uid = await currentUid();
   if (!uid) return err("Not signed in", 401);
   const id = Number(new URL(req.url).searchParams.get("id"));
-  const [row] = Number.isSafeInteger(id) ? await q("SELECT status, reference FROM transactions WHERE id = $1 AND user_id = $2", [id, uid]) : [];
+  const [row] = Number.isSafeInteger(id) ? await q("SELECT status, reference, problem FROM transactions WHERE id = $1 AND user_id = $2", [id, uid]) : [];
   return row ? Response.json(row) : err("Not found", 404);
 }

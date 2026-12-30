@@ -49,11 +49,27 @@ export function statusRequest(originalId: string, c: Omit<Config, "originatorId"
   };
 }
 
+/** M-Pesa's own reason, with the code to look up: "The initiator information is invalid (code 2001)." */
+export function mpesaReason(text: unknown, code?: unknown, id?: unknown) {
+  const refs = [code != null && `code ${code}`, id && `M-Pesa ID ${id}`].filter(Boolean).join(", ");
+  return `${String(text || "M-Pesa gave no reason").trim().replace(/\.$/, "")}${refs && ` (${refs})`}.`;
+}
+
+/** Why a payout's Result says it failed. */
+export function payoutProblem(r: { ResultCode?: unknown; ResultDesc?: unknown; TransactionID?: unknown }) {
+  const reason = mpesaReason(r.ResultDesc, r.ResultCode, r.TransactionID);
+  return String(r.ResultCode) === "1" ? `${reason} This is the paybill's own M-Pesa balance, not your card.` : reason;
+}
+
 /** What a status query's Result says about the payment. Anything unclear stays "pending": never refund on a guess. */
-export function statusOutcome(result: { ResultCode?: unknown; ResultParameters?: { ResultParameter?: unknown } }) {
+export function statusOutcome(result: { ResultCode?: unknown; ResultDesc?: unknown; ResultParameters?: { ResultParameter?: unknown } }) {
   const params = [result.ResultParameters?.ResultParameter ?? []].flat() as { Key?: string; Value?: unknown }[];
   const get = (key: string) => params.find((p) => p.Key === key)?.Value;
   const state = String(result.ResultCode) === "0" ? String(get("TransactionStatus")) : "";
   const outcome = state === "Completed" ? "completed" : ["Failed", "Cancelled", "Declined", "Expired"].includes(state) ? "failed" : "pending";
-  return { outcome: outcome as "completed" | "failed" | "pending", receipt: outcome === "completed" ? String(get("ReceiptNo") ?? "") || null : null };
+  const problem =
+    outcome === "completed" ? null
+    : state ? `M-Pesa lists this payment as ${mpesaReason([get("TransactionStatus") ?? "unknown", get("TransactionReason")].filter(Boolean).join(": "))}`
+    : `M-Pesa could not say how this payment went: ${mpesaReason(result.ResultDesc, result.ResultCode)}`;
+  return { outcome: outcome as "completed" | "failed" | "pending", receipt: outcome === "completed" ? String(get("ReceiptNo") ?? "") || null : null, problem };
 }

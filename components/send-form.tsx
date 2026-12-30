@@ -64,7 +64,7 @@ function Form({ initialMode, defaultFrom, initialTo, cards, unallocated, favouri
   const [editing, setEditing] = useState(""); // keyOf the row whose nickname form is open
   const [nickname, setNickname] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<{ id: number; status: "pending" | "completed" | "failed"; reference?: string | null }>({ id: 0, status: "pending" });
+  const [sent, setSent] = useState<{ id: number; status: "pending" | "completed" | "failed"; reference?: string | null; problem?: string | null }>({ id: 0, status: "pending" });
 
   const source = options.find((o) => o.id === from) ?? options[0];
   const amount = Number(digits);
@@ -131,9 +131,9 @@ function Form({ initialMode, defaultFrom, initialTo, cards, unallocated, favouri
       if (++tries >= 20) clearInterval(timer);
       const res = await fetch(`/api/send?id=${sent.id}`).catch(() => null);
       const data = res?.ok ? await res.json().catch(() => null) : null;
-      if (!data || data.status === "pending") return;
-      setSent({ id: sent.id, ...data });
-      router.refresh(); // a failed payment was refunded
+      if (!data) return;
+      setSent({ id: sent.id, ...data }); // a pending one can carry a problem too
+      if (data.status !== "pending") router.refresh(); // a failed payment was refunded
     }, 3000);
     return () => clearInterval(timer);
   }, [step, sent.id, sent.status, router]);
@@ -148,9 +148,9 @@ function Form({ initialMode, defaultFrom, initialTo, cards, unallocated, favouri
 
   if (step === "done") {
     const view = {
-      pending: { tone: "wait", icon: "p-spinner-30", lead: "Waiting ", strong: "for M-Pesa", sub: `KES ${kes(amount)} to ${who} from ${source.name}. Check Activity before paying again.` },
+      pending: { tone: "wait", icon: "p-spinner-30", lead: "Waiting ", strong: "for M-Pesa", sub: `KES ${kes(amount)} to ${who} from ${source.name}. ${sent.problem ?? ""} Check Activity before paying again.` },
       completed: { tone: "ok", icon: "p-check-30", lead: byPhone(to.mode) ? "Sent " : "Paid ", strong: `KES ${kes(amount)}`, sub: `to ${who} · from ${source.name}` },
-      failed: { tone: "fail", icon: "p-x-28", lead: "Payment ", strong: "failed", sub: `M-Pesa could not complete it. KES ${kes(amount)} is back in your wallet.` },
+      failed: { tone: "fail", icon: "p-x-28", lead: "Payment ", strong: "failed", sub: `${sent.problem ?? "M-Pesa could not complete it."} KES ${kes(amount)} is back in your wallet.` },
     } as const;
     return (
       <StatusScreen {...view[sent.status]} iconSize={30}>

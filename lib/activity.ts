@@ -30,6 +30,7 @@ export type Tx = {
   account: string | null;
   account_detail: string | null;
   reference: string | null;
+  problem: string | null; // why it failed or is stuck
   note: string | null;
   balance_after: number | null;
   created_at: Date;
@@ -39,7 +40,7 @@ export type Tx = {
 };
 
 const SELECT = `SELECT t.id, t.title, t.kind, t.status, t.method, t.amount, t.fee, t.category, t.counterparty_detail, t.account, t.account_detail,
-  t.reference, t.note, t.balance_after, t.created_at, t.card_id, c.name AS card_name, c.color AS card_color
+  t.reference, t.problem, t.note, t.balance_after, t.created_at, t.card_id, c.name AS card_name, c.color AS card_color
   FROM transactions t LEFT JOIN cards c ON c.user_id = t.user_id AND c.id = t.card_id`;
 
 /** Money in and out show a sign; moves between your own cards do not. */

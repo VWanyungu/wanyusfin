@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sendMoney } from "./cards";
 import { q } from "./db";
+import { why } from "./mpesa";
 import { dispatch } from "./payout";
 import { byPhone, parsePayee, refuseSend, type Payee } from "./phone";
 import { isDate, isShortage, nextDate, REPEATS, today, type Rule } from "./schedule-date";
@@ -75,7 +76,7 @@ export async function runDue() {
       ran++;
     } catch (e) {
       console.error(`Schedule ${s.id} failed:`, e);
-      await q("UPDATE schedules SET note = $2 WHERE id = $1", [s.id, `Problem on ${now}. Check Activity before paying by hand.`]);
+      await q("UPDATE schedules SET note = $2 WHERE id = $1", [s.id, `Problem on ${now}: ${why(e)}. Check Activity before paying by hand.`]);
     }
   }
   return ran;

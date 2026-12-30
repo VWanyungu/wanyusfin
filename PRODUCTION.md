@@ -156,8 +156,9 @@ Look in the Vercel logs first. The quoted texts below are what to search for.
 | `"deposits": 0` after a real payment, or `No records found or Organization Name not available` when asking Safaricom by hand | Safaricom lists nothing. Is the paybill registered? Is the payment newer than `paybill_polling.since`? If both, wait, then write to apisupport@safaricom.co.ke with the paybill number and M-Pesa receipt |
 | `Kindly use your own ShortCode` | The shortcode does not belong to the Daraja app whose keys you use |
 | `Invalid Access Token` | `MPESA_BASE_URL` and the consumer key and secret do not go together (sandbox and live mixed), or the app lacks that API product |
-| "Payouts are not set up on this server." | A payout variable is missing on Vercel. The log line `Daraja request not sent` names it |
+| "Payouts are not set up on this server: …" | A payout variable is missing on Vercel. The message names it |
 | "M-Pesa refused: …" on a payment | Safaricom's own reason; the full answer is logged as `Daraja refused`. The money has been returned to the card |
+| Why did an earlier payment fail, or why is it stuck? | Open it in Activity, or read `transactions.problem`. Failures from before migration 0024 have no reason saved: search the log for `Payout failed` |
 | `paybill deposits have no user` | More than one user exists. Set `paybill_deposits.user_id`, and the next poll credits it |
 | `Error in the HTTP2 framing layer` in `net._http_response` | Supabase could not finish its call to Vercel. The next run catches up |
 
@@ -177,7 +178,7 @@ SELECT since FROM paybill_polling;
 Update this section as things are proven.
 
 - [x] STK top-ups work.
-- [x] Migrations up to 0023 are on the live database.
+- [x] Migrations up to 0024 are on the live database.
 - [x] The 5-minute call reaches the live app and gets a 200. 2 of the first 4 scheduled runs failed with the HTTP2 error above: watch whether it continues.
 - [x] The paybill is registered for polling (code 1000).
 - [ ] **A direct deposit has never been credited.** Minutes after registration, Safaricom still listed no payments, not even that morning's STK top-up. How we read its list follows a [third-party copy of the docs](https://github.com/JacksCodeVault/mpesa-daraja-mcp/tree/main/daraja_docs_v3/docs) and has not met a real answer.

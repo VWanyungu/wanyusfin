@@ -18,14 +18,17 @@ export function signedByUs(id: number, got: string) {
   return want.length === got.length && timingSafeEqual(want, Buffer.from(got));
 }
 
+/** Save why a payment is still pending, to show on it. */
+export const noteProblem = (id: number, problem: string) => q("UPDATE transactions SET problem = $2 WHERE id = $1 AND status = 'pending'", [id, problem]);
+
 /** Close a pending payment, once. A failed one is refunded to its card, or to Unallocated if that card is gone. */
-export async function settlePayout(id: number, ok: boolean, receipt: string | null = null) {
+export async function settlePayout(id: number, ok: boolean, receipt: string | null, problem: string | null) {
   await tx(async (c) => {
     const [row] = (
       await c.query(
-        `UPDATE transactions SET status = $2, reference = $3, balance_after = CASE WHEN $2 = 'failed' THEN NULL ELSE balance_after END
+        `UPDATE transactions SET status = $2, reference = $3, problem = $4, balance_after = CASE WHEN $2 = 'failed' THEN NULL ELSE balance_after END
          WHERE id = $1 AND status = 'pending' AND kind = 'out' RETURNING user_id AS uid, -amount AS amount, card_id`,
-        [id, ok ? "completed" : "failed", receipt],
+        [id, ok ? "completed" : "failed", receipt, problem],
       )
     ).rows;
     if (!row || ok) return;
@@ -42,8 +45,9 @@ export async function dispatch(id: number, payee: Payee, amount: number, ourId: 
   if (byPhone(payee.mode)) await remember(ourId);
   const result = await payout(payee, amount, ourId, (timeout) => resultUrl(id, timeout));
   if (result.originatorId) await remember(result.originatorId);
+  if (result.state === "unknown") await noteProblem(id, result.error);
   if (result.state !== "rejected") return null;
-  await settlePayout(id, false);
+  await settlePayout(id, false, null, result.error);
   return result.error;
 }
 
@@ -60,6 +64,9 @@ export async function checkPending(id: number | null = null) {
      ) RETURNING id, mpesa_id`,
     [id],
   );
-  for (const r of rows) await payoutStatus(r.mpesa_id, (timeout) => `${resultUrl(Number(r.id), timeout)}${timeout ? "" : "&query=1"}`);
+  for (const r of rows) {
+    const asked = await payoutStatus(r.mpesa_id, (timeout) => `${resultUrl(Number(r.id), timeout)}${timeout ? "" : "&query=1"}`);
+    if (asked.state !== "accepted") await noteProblem(Number(r.id), `Could not ask M-Pesa how this payment went. ${asked.error}`);
+  }
   return rows.length;
 }

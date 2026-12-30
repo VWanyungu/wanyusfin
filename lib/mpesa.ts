@@ -1,5 +1,5 @@
 // Safaricom Daraja: STK push (money in), its status query, and payouts (money out). Server only.
-import { payoutRequest, statusRequest } from "./payout-request";
+import { mpesaReason, payoutRequest, statusRequest } from "./payout-request";
 import { STK_ACCOUNT } from "./paybill";
 import type { Payee } from "./phone";
 
@@ -9,6 +9,22 @@ function env(name: string) {
   return v;
 }
 
+/** An error's text plus its cause: fetch only says "fetch failed", and hides the real reason in there. */
+export function why(e: unknown) {
+  const { message, cause } = e as { message?: string; cause?: { message?: string; code?: string } };
+  return [message ?? String(e), cause?.message || cause?.code].filter(Boolean).join(": ");
+}
+
+/** Daraja's JSON. A gateway error page is not JSON, so the error says what came instead. */
+async function read(res: Response) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as Record<string, string | undefined>;
+  } catch {
+    throw new Error(`M-Pesa answered ${res.status} ${res.statusText}: ${text.slice(0, 200) || "nothing"}`);
+  }
+}
+
 async function accessToken() {
   const auth = Buffer.from(`${env("MPESA_CONSUMER_KEY")}:${env("MPESA_CONSUMER_SECRET")}`).toString("base64");
   // shortcut: a new token per call. Cache it (valid 1 hour) if Safaricom starts rate limiting.
@@ -16,7 +32,7 @@ async function accessToken() {
     headers: { Authorization: `Basic ${auth}` },
     signal: AbortSignal.timeout(15_000),
   });
-  if (!token.ok) throw new Error(`M-Pesa sign-in failed (${token.status})`);
+  if (!token.ok) throw new Error(`M-Pesa sign-in failed (${token.status}): ${(await token.text()).slice(0, 200) || "no reason given"}`);
   return ((await token.json()) as { access_token: string }).access_token;
 }
 
@@ -39,7 +55,7 @@ async function daraja(path: string, body: object) {
   const Password = Buffer.from(BusinessShortCode + env("MPESA_PASSKEY") + Timestamp).toString("base64");
 
   const res = await post(path, access_token, { BusinessShortCode, Password, Timestamp, ...body });
-  return (await res.json()) as Record<string, string | undefined>;
+  return read(res);
 }
 
 /** Prompt `phone` (2547XXXXXXXX) to pay `amount`. Returns the id used to check on it. */
@@ -54,7 +70,7 @@ export async function stkPush(phone: string, amount: number) {
     AccountReference: STK_ACCOUNT,
     TransactionDesc: "Add money",
   });
-  if (r.ResponseCode !== "0" || !r.CheckoutRequestID) throw new Error(r.errorMessage ?? r.ResponseDescription ?? "M-Pesa rejected the request");
+  if (r.ResponseCode !== "0" || !r.CheckoutRequestID) throw new Error(mpesaReason(r.errorMessage ?? r.ResponseDescription, r.errorCode ?? r.ResponseCode));
   return r.CheckoutRequestID;
 }
 
@@ -62,8 +78,8 @@ export async function stkPush(phone: string, amount: number) {
 export async function stkQuery(checkoutId: string) {
   const r = await daraja("/mpesa/stkpushquery/v1/query", { CheckoutRequestID: checkoutId });
   // While processing, Daraja answers with an errorCode (no ResultCode) or ResultCode 4999.
-  if (r.ResultCode === undefined || r.ResultCode === "4999") return { status: "pending" as const, message: "" };
-  return { status: r.ResultCode === "0" ? ("completed" as const) : ("failed" as const), message: r.ResultDesc ?? "" };
+  if (r.ResultCode === undefined || r.ResultCode === "4999") return { status: "pending" as const, message: mpesaReason(r.errorMessage ?? r.ResultDesc, r.errorCode ?? r.ResultCode) };
+  return { status: r.ResultCode === "0" ? ("completed" as const) : ("failed" as const), message: mpesaReason(r.ResultDesc, r.ResultCode) };
 }
 
 /** Every customer payment on the paybill in the last `hours` (Safaricom keeps 48), all applications' included. */
@@ -99,7 +115,7 @@ const payoutConfig = (resultUrl: ResultUrl) => ({
 });
 
 /** "rejected" = Daraja certainly did not take the request. "unknown" = it may have. */
-type Sent = { state: "accepted" | "unknown"; originatorId?: string } | { state: "rejected"; error: string; originatorId?: undefined };
+type Sent = { state: "accepted"; originatorId?: string } | { state: "unknown" | "rejected"; error: string; originatorId?: undefined };
 
 async function submit(build: () => { path: string; body: object }): Promise<Sent> {
   let token: string;
@@ -108,24 +124,25 @@ async function submit(build: () => { path: string; body: object }): Promise<Sent
     request = build();
   } catch (e) {
     console.error("Daraja request not sent:", e);
-    return { state: "rejected", error: "Payouts are not set up on this server." };
+    return { state: "rejected", error: `Payouts are not set up on this server: ${why(e)}.` };
   }
   try {
     token = await accessToken();
   } catch (e) {
     console.error("Daraja request not sent:", e);
-    return { state: "rejected", error: "Could not sign in to M-Pesa." };
+    return { state: "rejected", error: `Could not sign in to M-Pesa: ${why(e)}.` };
   }
   try {
     const res = await post(request.path, token, request.body);
-    const r = (await res.json()) as Record<string, string | undefined>;
+    const r = await read(res);
     if (r.ResponseCode === "0") return { state: "accepted", originatorId: r.OriginatorConversationID };
     console.error("Daraja refused:", res.status, r);
-    if (r.ResponseCode || (res.status < 500 && r.errorCode)) return { state: "rejected", error: `M-Pesa refused: ${r.errorMessage ?? r.ResponseDescription ?? "no reason given"}.` };
-    return { state: "unknown" };
+    const reason = mpesaReason(r.errorMessage ?? r.ResponseDescription, r.errorCode ?? r.ResponseCode ?? `HTTP ${res.status}`);
+    if (r.ResponseCode || (res.status < 500 && r.errorCode)) return { state: "rejected", error: `M-Pesa refused: ${reason}` };
+    return { state: "unknown", error: `M-Pesa gave an unclear answer: ${reason}` };
   } catch (e) {
     console.error("Daraja outcome unknown:", e);
-    return { state: "unknown" };
+    return { state: "unknown", error: `No clear answer from M-Pesa: ${why(e)}.` };
   }
 }
 

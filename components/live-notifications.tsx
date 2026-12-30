@@ -29,7 +29,7 @@ export function LiveNotifications() {
       if (!fresh.length) return;
       // One toast shows at a time: a failure first, otherwise the newest.
       const n = fresh.find((x) => x.icon === "failed") ?? fresh[0];
-      if (!isQuiet()) toast(`${n.title}: ${n.body}`, n.icon === "failed" ? "error" : "info", 5000);
+      if (!isQuiet()) toast(`${n.title}: ${n.body}`, n.icon === "failed" ? "error" : "info", n.icon === "failed" ? undefined : 5000);
       router.refresh();
     };
     return () => source.close();

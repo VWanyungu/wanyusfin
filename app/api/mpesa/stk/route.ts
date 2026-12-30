@@ -1,7 +1,7 @@
 import { currentUid } from "@/lib/cards";
 import { q } from "@/lib/db";
 import { settle } from "@/lib/deposit";
-import { stkPush } from "@/lib/mpesa";
+import { stkPush, why } from "@/lib/mpesa";
 
 const err = (error: string, status: number) => Response.json({ error }, { status });
 
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     return Response.json({ id });
   } catch (e) {
     console.error("STK push failed:", e);
-    return err("M-Pesa did not accept the request. Try again.", 502);
+    return err(`Top-up problem: ${why(e)}`, 502);
   }
 }
 
@@ -38,6 +38,6 @@ export async function GET(req: Request) {
     return Response.json(await settle(id));
   } catch (e) {
     console.error("STK status check failed:", e);
-    return Response.json({ status: "pending" }); // the caller polls again
+    return Response.json({ status: "pending", message: why(e) }); // the caller polls again
   }
 }

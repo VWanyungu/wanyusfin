@@ -61,6 +61,8 @@ export default async function TransactionDetail({ searchParams }: { searchParams
         )}
       </div>
 
+      {t.problem && <p className="mt-4 w-full rounded-[22px] bg-[#f871711f] px-[18px] py-3 text-[13px]/[18px] wrap-break-word"><Glyphs>{t.problem}</Glyphs></p>}
+
       <div className="mt-4 flex w-full flex-col rounded-[28px] bg-fg/7 px-[18px] py-1">
         {t.card_name && (
           <Row

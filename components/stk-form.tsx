@@ -34,6 +34,7 @@ export function StkForm({ phone: initial, rules }: { phone: string; rules: strin
 
     toast("Check your phone and enter your M-Pesa PIN.", "info", 120_000); // replaced by the outcome
     // Daraja rate limits the status query, so poll slowly for about 90 seconds.
+    let last = "";
     for (let i = 0; i < 15; i++) {
       await new Promise((r) => setTimeout(r, 6000));
       const s = await fetch(`/api/mpesa/stk?id=${encodeURIComponent(data.id)}`)
@@ -46,8 +47,9 @@ export function StkForm({ phone: initial, rules }: { phone: string; rules: strin
         return setBusy(false);
       }
       if (s?.status === "failed") return fail(s.message || "Payment was not completed.");
+      last = s?.message || last;
     }
-    fail("No answer from M-Pesa yet. Check your messages before trying again.");
+    fail(`No answer from M-Pesa yet. Check your messages before trying again. ${last}`);
   }
 
   return (

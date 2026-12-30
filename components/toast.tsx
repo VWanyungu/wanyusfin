@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type Toast = { message: string; tone: "ok" | "error" | "info"; ms: number; id: number };
 
 /** Notify the user. A new toast replaces the one showing. */
-export function toast(message: string, tone: Toast["tone"] = "ok", ms = tone === "error" ? 5000 : 3000) {
+export function toast(message: string, tone: Toast["tone"] = "ok", ms = tone === "error" ? Math.max(5000, message.length * 70) : 3000) {
   dispatchEvent(new CustomEvent("toast", { detail: { message, tone, ms, id: Date.now() } }));
 }
 
